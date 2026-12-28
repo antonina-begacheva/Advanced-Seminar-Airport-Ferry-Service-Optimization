@@ -19,7 +19,7 @@ from gurobipy import GRB
 from data import test_instance, load_data, travel_time
 
 # Step 1: DATA (from data.py, shared with Model II)
-flights, travel, num_buses = test_instance()
+flights, travel, num_buses = load_data("instance_muc", num_buses=10)
 # flights, travel, num_buses = load_data("data", num_buses=5)   #TO DO: activate once Antonina's file is ready
 
 # Step 2: Virtual flights
@@ -32,7 +32,6 @@ for i in flights:
     for r in range(flights[i]["q"]): # how many buses flight i requires, one virtual flight per required bus
         V_flights.append((i, r)) # adds virtual flight as tuple (flight name, index)
 
-print(V_flights) # entfernen wenn echte Instanzen kommen
 
 # Step 3: Arcs
 # An arc (vi, vj) means: a bus could serve job vj directly after job vi.
@@ -46,7 +45,6 @@ for vi in V_flights:                    # job the bus comes from
             arcs.append((vi, vj))       # add arc as tuple (from-job, to-job)
 
 print(len(arcs))
-print(arcs) # entfernen wenn echte Instanzen kommen
 
 # Step 4: Create Model
 m = gp.Model("Model_I")
