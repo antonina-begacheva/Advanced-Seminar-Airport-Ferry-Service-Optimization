@@ -16,30 +16,13 @@ Flights not served on time are passed to stage 2 (Models IV/V, delay).
 
 import gurobipy as gp
 from gurobipy import GRB
+from data import test_instance, load_data, travel_time
 
-# STEP 1: Instances
+# Step 1: DATA (from data.py, shared with Model II)
+flights, travel, num_buses = test_instance()
+# flights, travel, num_buses = load_data("data", num_buses=5)   #TO DO: activate once Antonina's file is ready
 
-# (a) test instance (will be deleted once the real instances work)
-
-num_buses = 1
-#q = buses needed
-#E/L = earliest/latest service start
-#dur = service duration, p/d = start/end location of service
-
-flights = {
-    "A": {"q" : 1, "E": 0, "L": 2, "dur": 10, "p": "S1", "d": "T"},
-    "B": {"q": 1, "E": 14, "L": 15, "dur": 10, "p": "T", "d": "S2"},
-    "C": {"q": 1, "E": 16, "L": 18, "dur": 10, "p": "S1", "d": "T"},
-}
-
-# Travel times between locations in minutes (for now 5)
-locations = ["S1", "S2", "T"]
-travel ={(a, b): 5 for a in locations for b in locations} #Fahrzeit für jedes Ortspaar
-
-# (b) Real Instances from Generator
-# flights, travel, num_buses = load_data("data/...")
-
-# STEP 2: Virtual flights
+# Step 2: Virtual flights
 # Each real flight i is split into q_i virtual flights (i, 0), ..., (i, q_i - 1).
 # Each virtual flight needs exactly one bus.
 # What jobs exists, Gurobi will later solve whether each of these jobs can be actually served
@@ -51,12 +34,10 @@ for i in flights:
 
 print(V_flights) # entfernen wenn echte Instanzen kommen
 
-# STEP 3: Arcs
+# Step 3: Arcs
 # An arc (vi, vj) means: a bus could serve job vj directly after job vi.
 # Whether an arc is actually used is decided by the model (variable x).
-def travel_time(i, j):
-    """Travel time t_ij from the end location of flight i to the start location of flight j."""
-    return travel[(flights[i]["d"], flights[j]["p"])]
+# travel_time(flights, travel, i, j) comes from data.py
 
 arcs = []
 for vi in V_flights:                    # job the bus comes from
@@ -93,7 +74,7 @@ m.setObjective(-2 * served + 1 * dispatched, GRB.MINIMIZE)
 
 # Step 7: Constraints
 
-# (2) At most |V| buses leave the airport
+# (2) At most |V| buses leave the depot
 m.addConstr(gp.quicksum(x0.values()) <= num_buses, name="max_buses")
 # (3) Each job is served at most once
 for vi in V_flights:
@@ -110,7 +91,7 @@ for vi in V_flights:
 for (vi, vj) in arcs:
     i, j = vi[0], vj[0]                                    # real flights
     dur_i = flights[i]["dur"]
-    t_ij  = travel_time(i, j)
+    t_ij  = travel_time(flights, travel, i, j)
     M     = flights[i]["L"] + dur_i + t_ij - flights[j]["E"]   # smallest valid big-M
     m.addConstr(t[vi] + dur_i + t_ij <= t[vj] + M * (1 - x[vi, vj]),
                 name=f"time_{vi[0]}{vi[1]}_{vj[0]}{vj[1]}")
@@ -120,10 +101,10 @@ print("Number of constraints:", m.NumConstrs)
 
 # Step 8: Solve the Model
 m.optimize()
-if m.Status == GRB.OPTIMAL:
-    print("Objective value:", m.ObjVal)
-else:
-    print("No optimal solution, status:", m.Status)
+if m.Status != GRB.OPTIMAL:
+    raise SystemExit(f"No optimal solution, status {m.Status}")
+print("Objective value:", m.ObjVal)
+print("Runtime (s):", round(m.Runtime, 3))
 
 # Step 9: Read the solution, important for the upcoming models
 # Served / unserved jobs: served, if outgoing arc exists
@@ -159,5 +140,8 @@ print("Served jobs:  ", len(served_jobs), "of", len(V_flights))
 print("Unserved jobs:", unserved_jobs)
 print("Buses used:   ", n_buses_used, "of", num_buses)
 for k, route in enumerate(routes, start=1):
-    text = " -> ".join(f"{job[0]}{job[1]} @ {start:.0f}" for job, start in route)
-    print(f"Bus {k}: Depot -> {text} -> Depot")
+    last_job, last_start = route[-1]
+    T_E = last_start + flights[last_job[0]]["dur"]     # time the bus finishes (stage 2: T_E_v)
+    L_E = flights[last_job[0]]["d"]                    # location where it finishes (stage 2: L_E_v)
+    text = " -> ".join(f"{job[0]}_{job[1]} @ {start:.0f}" for job, start in route)
+    print(f"Bus {k}: Depot -> {text} -> Depot   (finished at {T_E:.0f} in {L_E})")
