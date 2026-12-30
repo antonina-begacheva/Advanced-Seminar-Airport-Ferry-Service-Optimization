@@ -20,7 +20,6 @@ from data import test_instance, load_data, travel_time
 
 # Step 1: DATA (from data.py, shared with Model II)
 flights, travel, num_buses = load_data("instance_muc", num_buses=10)
-# flights, travel, num_buses = load_data("data", num_buses=5)   #TO DO: activate once Antonina's file is ready
 
 # Step 2: Virtual flights
 # Each real flight i is split into q_i virtual flights (i, 0), ..., (i, q_i - 1).

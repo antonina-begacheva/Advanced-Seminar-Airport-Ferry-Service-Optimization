@@ -14,7 +14,6 @@ from data import test_instance, load_data, travel_time
 # STEP 1: DATA (from data.py, shared with Model I)
 # =====================================================================
 flights, travel, num_buses = load_data("instance_muc", num_buses=10)
-# flights, travel, num_buses = load_data("data", num_buses=5)   # TO DO: activate once Antonina's file is ready
 
 # =====================================================================
 # STEP 2: NODES of capacity network G1  (paper p. 1107, Fig. 2)
