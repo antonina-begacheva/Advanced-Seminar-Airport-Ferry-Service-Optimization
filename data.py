@@ -5,6 +5,8 @@ Both models get the same three objects:
   travel    = {(from_location, to_location): minutes}
   num_buses = number of available buses |V|
 """
+import csv
+from pathlib import Path
 
 
 def test_instance():
@@ -26,21 +28,48 @@ def test_instance():
     return flights, travel, num_buses
 
 
-def load_data(data_dir, num_buses):
+def load_data(data_dir, num_buses, use_theta=True):
     """
-    PLACEHOLDER - will be replaced once Antonina's instance file is ready.
+    Reads one instance of Antonina's generator (Generation.py).
+    Expects in data_dir: flights.csv and travel_time_matrix.csv
 
-    #TO DO: Agree with Antonina on
-      - file name(s) and format (CSV? JSON?)
-      - column names and time unit (minutes?)
-      - are E and L already incl. theta (uncertainty)?
+    use_theta=True : windows [E_i, L_i] incl. flight uncertainty (paper (13)-(16))
+    use_theta=False: original windows [e_i, l_i] without uncertainty (for Num2_US, Table 8)
 
-    MUST RETURN (same format as test_instance()):
-      flights   = {flight_id: {"q": int, "E": int, "L": int, "dur": int, "p": str, "d": str}}
-      travel    = {(from_location, to_location): int minutes}   # for ALL locations used in flights
-      num_buses = int
+    Returns the same format as test_instance():
+      flights   = {flight_id: {"q", "E", "L", "dur", "p", "d"}}
+      travel    = {(from_location, to_location): minutes}
+      num_buses = number of available buses |V|
     """
-    raise NotImplementedError("load_data() is not implemented yet - use test_instance() for now")
+    data_dir = Path(data_dir)
+
+    # Flights: one row = one flight that needs buses (set F)
+    flights = {}
+    with open(data_dir / "flights.csv", newline="") as f:
+        for row in csv.DictReader(f):
+            if use_theta:
+                E, L = int(row["E_i"]), int(row["L_i"])
+            else:
+                E, L = int(row["earliest_start"]), int(row["latest_start"])
+            flights[row["flight_id"]] = {
+                "q":   int(row["q_i"]),
+                "E":   E,
+                "L":   L,
+                "dur": int(row["duration"]),
+                "p":   row["start_location"],
+                "d":   row["end_location"],
+            }
+
+    # Travel times: first row = target locations, first column = start location
+    travel = {}
+    with open(data_dir / "travel_time_matrix.csv", newline="") as f:
+        reader = csv.reader(f)
+        header = next(reader)[1:]
+        for row in reader:
+            for to_loc, value in zip(header, row[1:]):
+                travel[(row[0], to_loc)] = int(float(value))
+
+    return flights, travel, num_buses
 
 
 def travel_time(flights, travel, i, j):
